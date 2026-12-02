@@ -245,12 +245,19 @@ public class BenchmarkRunner : MonoBehaviour
             sb.AppendLine(string.Format("本批 GC 分配总量 : {0:F1} KB → {1:F1} KB，下降 {2:F1}%",
                 directResult.allocBytes / 1024.0, pooledResult.allocBytes / 1024.0, drop));
 
-            if (pooledResult.totalMs > 0.001)
+            if (pooledResult.totalMs > 0.001 && directResult.totalMs > 0.001)
             {
                 double perSpawnDirect = directResult.totalMs / Mathf.Max(1, objectsPerPhase) * 1000.0;
                 double perSpawnPooled = pooledResult.totalMs / Mathf.Max(1, objectsPerPhase) * 1000.0;
-                sb.AppendLine(string.Format("每发生成耗时     : {0:F1} μs → {1:F1} μs（快 {2:F1} 倍）",
-                    perSpawnDirect, perSpawnPooled, perSpawnDirect / perSpawnPooled));
+                double ratio = perSpawnPooled / perSpawnDirect;   // >1 = 池化更慢
+                string cmp = ratio <= 1.0
+                    ? string.Format("快 {0:F1} 倍", 1.0 / ratio)
+                    : string.Format("慢 {0:F1} 倍", ratio);
+                sb.AppendLine(string.Format("每发生成耗时     : {0:F1} μs → {1:F1} μs（{2}）",
+                    perSpawnDirect, perSpawnPooled, cmp));
+                sb.AppendLine("注1: 池化需当场支付 SetActive/父级重挂，Instantiate 的激活成本延后到下一帧，");
+                sb.AppendLine("    该列只反映生成调用本身，不代表两者的总成本。");
+                sb.AppendLine("注2: 池化的收益是「运行期零分配、不触发 GC 尖刺」，不是「生成更快」。");
             }
             sb.AppendLine(string.Format("本批生成总耗时   : {0:F2} ms → {1:F2} ms", directResult.totalMs, pooledResult.totalMs));
         }
